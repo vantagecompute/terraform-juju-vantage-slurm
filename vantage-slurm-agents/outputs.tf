@@ -19,6 +19,9 @@ output "applications" {
     reconciler         = module.reconciler.application.name
     sssd               = module.sssd.application.name
     slurm_tls_enroller = module.slurm_tls_enroller.application.name
+    monitoring         = module.monitoring.application.name
+    node_exporter      = module.node_exporter.application.name
+    job_exporter       = module.job_exporter.application.name
     presence_agent     = var.deploy_presence_agent ? module.presence_agent[0].application.name : null
   }
 }

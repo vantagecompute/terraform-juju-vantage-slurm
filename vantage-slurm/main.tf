@@ -66,6 +66,10 @@ module "sackd" {
   base        = var.base
   channel     = var.channel
   constraints = var.slurm_constraints
+  # pyxis lets users run containers with srun --container-image (enroot).
+  config = {
+    "enable-pyxis" = tostring(var.enable_pyxis)
+  }
 }
 
 module "slurmd" {
@@ -74,7 +78,11 @@ module "slurmd" {
   base        = var.base
   channel     = var.channel
   constraints = var.slurm_constraints
-  units       = var.compute_units
+  # pyxis lets users run containers with srun --container-image (enroot).
+  config = {
+    "enable-pyxis" = tostring(var.enable_pyxis)
+  }
+  units = var.compute_units
 }
 
 # Slurm TLS enrollment. vantage-slurm-tls runs on every Slurm node and gets its
@@ -218,6 +226,128 @@ resource "juju_integration" "slurm_tls_slurmd" {
   }
   application {
     name     = module.slurmd.application.name
+    endpoint = "juju-info"
+  }
+}
+
+# ---- Containers: apptainer is the OCI runtime slurmctld hands jobs to, on the
+# login and compute nodes (pyxis is set on sackd and slurmd above).
+resource "juju_application" "apptainer" {
+  name       = "apptainer"
+  model_uuid = local.model_uuid
+
+  charm {
+    name    = "apptainer"
+    base    = var.base
+    channel = var.apptainer_channel
+  }
+}
+
+resource "juju_integration" "apptainer_slurmctld" {
+  model_uuid = local.model_uuid
+  application {
+    name     = juju_application.apptainer.name
+    endpoint = "oci-runtime"
+  }
+  application {
+    name     = module.slurmctld.application.name
+    endpoint = "oci-runtime"
+  }
+}
+
+resource "juju_integration" "apptainer_sackd" {
+  model_uuid = local.model_uuid
+  application {
+    name     = juju_application.apptainer.name
+    endpoint = "juju-info"
+  }
+  application {
+    name     = module.sackd.application.name
+    endpoint = "juju-info"
+  }
+}
+
+resource "juju_integration" "apptainer_slurmd" {
+  model_uuid = local.model_uuid
+  application {
+    name     = juju_application.apptainer.name
+    endpoint = "juju-info"
+  }
+  application {
+    name     = module.slurmd.application.name
+    endpoint = "juju-info"
+  }
+}
+
+# ---- Shared filesystems: one NFS server per export, each mounted by a
+# filesystem-client on the nodes that need it, as bundle.yaml does. /home is
+# exported with no_root_squash so pam_mkhomedir (root) can create home dirs.
+locals {
+  nfs_exports = {
+    data = { path = "/data", mountpoint = "/data", options = "*(rw,sync,no_subtree_check,no_root_squash,insecure)", mode = "1777" }
+    srv  = { path = "/srv", mountpoint = "/srv/shared", options = "*(rw,sync,no_subtree_check,no_root_squash)", mode = "1777" }
+    home = { path = "/home", mountpoint = "/home", options = "*(rw,sync,no_subtree_check,no_root_squash)", mode = "" }
+  }
+  # Which Slurm applications mount each export.
+  nfs_mounts = merge(
+    { for k in ["data", "srv", "home"] : "${k}-sackd" => { export = k, app = module.sackd.application.name } },
+    { for k in ["data", "srv", "home"] : "${k}-slurmd" => { export = k, app = module.slurmd.application.name } },
+    { "home-slurmctld" = { export = "home", app = module.slurmctld.application.name } },
+  )
+}
+
+module "nfs" {
+  source      = "../modules/vantage-nfs-server"
+  for_each    = local.nfs_exports
+  app_name    = "nfs-${each.key}"
+  model_uuid  = local.model_uuid
+  base        = var.base
+  channel     = var.channel
+  constraints = each.key == "data" ? var.nfs_data_constraints : var.nfs_constraints
+  config = merge(
+    { "path" = each.value.path, "export-options" = each.value.options },
+    each.value.mode == "" ? {} : { "export-mode" = each.value.mode },
+  )
+}
+
+resource "juju_application" "fs" {
+  for_each   = local.nfs_exports
+  name       = "fs-${each.key}"
+  model_uuid = local.model_uuid
+
+  charm {
+    name    = "filesystem-client"
+    base    = var.base
+    channel = var.filesystem_client_channel
+  }
+
+  config = {
+    "mountpoint" = each.value.mountpoint
+  }
+}
+
+resource "juju_integration" "fs_nfs" {
+  for_each   = local.nfs_exports
+  model_uuid = local.model_uuid
+  application {
+    name     = juju_application.fs[each.key].name
+    endpoint = "filesystem"
+  }
+  application {
+    name     = module.nfs[each.key].application.name
+    endpoint = module.nfs[each.key].provides.filesystem
+  }
+}
+
+resource "juju_integration" "fs_mount" {
+  for_each   = local.nfs_mounts
+  model_uuid = local.model_uuid
+  application {
+    name     = juju_application.fs[each.value.export].name
+    endpoint = "juju-info"
+  }
+  application {
+    name     = each.value.app
     endpoint = "juju-info"
   }
 }

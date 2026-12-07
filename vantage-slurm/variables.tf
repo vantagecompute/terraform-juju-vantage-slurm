@@ -78,3 +78,33 @@ variable "slurm_tls" {
   type        = bool
   default     = false
 }
+
+variable "enable_pyxis" {
+  description = "Set enable-pyxis on sackd and slurmd, so users can run containers with srun --container-image."
+  type        = bool
+  default     = true
+}
+
+variable "apptainer_channel" {
+  description = "Charmhub channel of the apptainer charm. The 1 track publishes ubuntu@26.04."
+  type        = string
+  default     = "1/stable"
+}
+
+variable "filesystem_client_channel" {
+  description = "Charmhub channel of the filesystem-client charm that mounts each NFS export."
+  type        = string
+  default     = "latest/edge"
+}
+
+variable "nfs_data_constraints" {
+  description = "Juju constraints for the nfs-data server, which holds /data."
+  type        = string
+  default     = "cores=2 mem=2048M root-disk=150G virt-type=virtual-machine"
+}
+
+variable "nfs_constraints" {
+  description = "Juju constraints for the nfs-srv and nfs-home servers."
+  type        = string
+  default     = "virt-type=virtual-machine"
+}
