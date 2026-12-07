@@ -74,9 +74,9 @@ variable "mysql_constraints" {
 }
 
 variable "slurm_tls" {
-  description = "Run the cluster with Slurm TLS (tls/s2n). Deploy both plans and wait until every vantage-slurm-tls unit shows enrolled before you set this to true. The cluster must be registered with a team."
+  description = "Run the cluster with Slurm TLS (tls/s2n, post-quantum). On by default: slurmctld and every daemon switch by themselves as their certificates are enrolled. The cluster must belong to a team. With false, vantage-vref-agent and vantage-slurm-accounts-reconciler stay Blocked (they refuse plain-http slurmrestd)."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "enable_pyxis" {

@@ -4,5 +4,5 @@ model_name: slurm
 channel: latest/edge
 compute_units: 1
 slurm_constraints: cores=1 mem=2048M root-disk=10G virt-type=virtual-machine
-# Set to true only after every vantage-slurm-tls unit shows "enrolled". See the README.
-slurm_tls: false
+# Slurm TLS is on by default and needs no second step. See the README.
+# slurm_tls: false
