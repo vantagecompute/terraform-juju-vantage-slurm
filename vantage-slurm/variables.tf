@@ -104,7 +104,18 @@ variable "nfs_data_constraints" {
 }
 
 variable "nfs_constraints" {
-  description = "Juju constraints for the nfs-srv and nfs-home servers."
+  description = "Juju constraints for the nfs-srv, nfs-home and nfs-vref servers."
   type        = string
   default     = "virt-type=virtual-machine"
+}
+
+variable "nfs_clients" {
+  description = "The hosts that may mount the NFS exports, as an exports(5) client: a subnet such as 10.0.0.0/24, a host, or * for any. Set it to the cluster's subnet: root on any host that can mount /home is root on every home directory (it is exported no_root_squash)."
+  type        = string
+  default     = "*"
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9.:/*_-]+$", var.nfs_clients))
+    error_message = "nfs_clients must be one exports(5) client: a subnet, a host name or address, or *."
+  }
 }
