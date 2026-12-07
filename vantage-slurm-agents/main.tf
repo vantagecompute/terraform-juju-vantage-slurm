@@ -74,6 +74,17 @@ module "sssd" {
   }
 }
 
+# Enrolls the vantage-slurm-tls units for Slurm TLS. It runs on the login node.
+module "slurm_tls_enroller" {
+  source     = "../modules/vantage-slurm-tls-enroller"
+  model_uuid = local.model_uuid
+  base       = var.base
+  channel    = var.channel
+  config = {
+    "vantage-secret" = juju_secret.cluster.secret_id
+  }
+}
+
 module "presence_agent" {
   count      = var.deploy_presence_agent ? 1 : 0
   source     = "../modules/vantage-cluster-presence-agent"
@@ -98,6 +109,7 @@ resource "juju_access_secret" "cluster" {
       module.tunnel.application.name,
       module.reconciler.application.name,
       module.sssd.application.name,
+      module.slurm_tls_enroller.application.name,
     ],
     module.presence_agent[*].application.name,
   )
@@ -209,6 +221,36 @@ resource "juju_integration" "sssd_slurmctld" {
   depends_on = [juju_access_secret.cluster]
 }
 
+resource "juju_integration" "slurm_tls_enroller_sackd" {
+  model_uuid = local.model_uuid
+  application {
+    name     = module.slurm_tls_enroller.application.name
+    endpoint = "juju-info"
+  }
+  application {
+    name     = var.sackd_app
+    endpoint = "juju-info"
+  }
+
+  depends_on = [juju_access_secret.cluster]
+}
+
+# The vantage-slurm-tls application belongs to the vantage-slurm plan. This
+# relation hands each of its units an enrollment from the enroller.
+resource "juju_integration" "slurm_tls_enrollment" {
+  model_uuid = local.model_uuid
+  application {
+    name     = module.slurm_tls_enroller.application.name
+    endpoint = module.slurm_tls_enroller.provides.slurm_tls_enrollment
+  }
+  application {
+    name     = var.slurm_tls_app
+    endpoint = "slurm-tls-enrollment"
+  }
+
+  depends_on = [juju_access_secret.cluster]
+}
+
 # The agent is the cluster's heartbeat, and this relation creates its unit, so
 # it comes after the other relations. This orders creation only: it does not
 # wait for the other charms to finish setting up.
@@ -234,5 +276,7 @@ resource "juju_integration" "presence_agent_sackd" {
     juju_integration.reconciler_jwt,
     juju_integration.sssd_sackd,
     juju_integration.sssd_slurmctld,
+    juju_integration.slurm_tls_enroller_sackd,
+    juju_integration.slurm_tls_enrollment,
   ]
 }

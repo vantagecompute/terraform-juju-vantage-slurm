@@ -72,3 +72,9 @@ variable "mysql_constraints" {
   type        = string
   default     = "mem=2048M"
 }
+
+variable "slurm_tls" {
+  description = "Run the cluster with Slurm TLS (tls/s2n). Deploy both plans and wait until every vantage-slurm-tls unit shows enrolled before you set this to true. The cluster must be registered with a team."
+  type        = bool
+  default     = false
+}

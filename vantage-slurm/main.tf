@@ -40,6 +40,7 @@ module "slurmctld" {
   config = {
     "default-partition" = module.slurmd.application.name
     "use-client-ids"    = tostring(var.use_client_ids)
+    "tls"               = tostring(var.slurm_tls)
   }
 }
 
@@ -74,6 +75,17 @@ module "slurmd" {
   channel     = var.channel
   constraints = var.slurm_constraints
   units       = var.compute_units
+}
+
+# Slurm TLS enrollment. vantage-slurm-tls runs on every Slurm node and gets its
+# certificate through the slurm-tls-enrollment relation to the enroller, which
+# the vantage-slurm-agents plan deploys. The cluster runs tls/s2n only after
+# slurm_tls is true.
+module "slurm_tls" {
+  source     = "../modules/vantage-slurm-tls"
+  model_uuid = local.model_uuid
+  base       = var.base
+  channel    = var.channel
 }
 
 resource "juju_application" "mysql" {
@@ -147,5 +159,65 @@ resource "juju_integration" "slurmdbd_mysql" {
   application {
     name     = juju_application.mysql.name
     endpoint = "database"
+  }
+}
+
+resource "juju_integration" "slurm_tls_slurmctld" {
+  model_uuid = local.model_uuid
+  application {
+    name     = module.slurm_tls.application.name
+    endpoint = module.slurm_tls.requires.juju_info
+  }
+  application {
+    name     = module.slurmctld.application.name
+    endpoint = "juju-info"
+  }
+}
+
+resource "juju_integration" "slurm_tls_slurmdbd" {
+  model_uuid = local.model_uuid
+  application {
+    name     = module.slurm_tls.application.name
+    endpoint = module.slurm_tls.requires.juju_info
+  }
+  application {
+    name     = module.slurmdbd.application.name
+    endpoint = "juju-info"
+  }
+}
+
+resource "juju_integration" "slurm_tls_slurmrestd" {
+  model_uuid = local.model_uuid
+  application {
+    name     = module.slurm_tls.application.name
+    endpoint = module.slurm_tls.requires.juju_info
+  }
+  application {
+    name     = module.slurmrestd.application.name
+    endpoint = "juju-info"
+  }
+}
+
+resource "juju_integration" "slurm_tls_sackd" {
+  model_uuid = local.model_uuid
+  application {
+    name     = module.slurm_tls.application.name
+    endpoint = module.slurm_tls.requires.juju_info
+  }
+  application {
+    name     = module.sackd.application.name
+    endpoint = "juju-info"
+  }
+}
+
+resource "juju_integration" "slurm_tls_slurmd" {
+  model_uuid = local.model_uuid
+  application {
+    name     = module.slurm_tls.application.name
+    endpoint = module.slurm_tls.requires.juju_info
+  }
+  application {
+    name     = module.slurmd.application.name
+    endpoint = "juju-info"
   }
 }
