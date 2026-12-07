@@ -7,8 +7,8 @@ charm repo's `bundle.yaml` deploys. Without it, a cluster is not billed (no mete
 shared `/home`, and cannot run container jobs.
 
 **vantage-slurm** gains pyxis (`enable-pyxis` on sackd and slurmd, variable `enable_pyxis`),
-apptainer (`oci-runtime` to slurmctld, on sackd and slurmd), and three `vantage-nfs-server`
-VMs (`nfs-data` `/data` 1777, `nfs-srv` `/srv` 1777, `nfs-home` `/home` no_root_squash) with
+apptainer (`oci-runtime` to slurmctld, on sackd and slurmd), and four `vantage-nfs-server`
+applications on one NFS VM, as the bundle co-locates them (`nfs-data` `/data` 1777, `nfs-srv` `/srv` 1777, `nfs-home` `/home` no_root_squash) with
 `filesystem-client` mounts: `/data` and `/srv/shared` on sackd and slurmd, `/home` on slurmctld,
 sackd and slurmd. Export options match the bundle.
 
@@ -18,7 +18,7 @@ metering; `slurm-metrics` and `influxdb` to slurmctld; the tunnel's `proxy-endpo
 
 **Calls made:** modules copied from each charm's `charms/<charm>/terraform`; apptainer and
 filesystem-client are plain `juju_application`s; NFS and monitoring constraints are variables with
-the bundle's sizes, and `nfs-srv`/`nfs-home` default to `virt-type=virtual-machine` (a kernel NFS
-server needs a VM; the bundle left them unset).
+the bundle's sizes. All four NFS applications share one `juju_machine` (`nfs_constraints`, 150 GB),
+as the bundle places nfs-srv, nfs-home and nfs-vref on nfs-data/0, so every export is on that disk.
 
 **Not now (the user's call):** a toggle to skip the NFS servers, and bring-your-own storage.
