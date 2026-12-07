@@ -280,13 +280,15 @@ resource "juju_integration" "apptainer_slurmd" {
 }
 
 # ---- Shared filesystems: one NFS server per export, each mounted by a
-# filesystem-client on the nodes that need it, as bundle.yaml does. /home is
-# exported with no_root_squash so pam_mkhomedir (root) can create home dirs.
+# filesystem-client on the nodes that need it, as bundle.yaml does. Only
+# nfs_clients may mount. /data and /srv squash root (the server makes them
+# 1777, so nothing needs root writes there); /home keeps no_root_squash so
+# pam_mkhomedir (root) can create home directories.
 locals {
   nfs_exports = {
-    data = { path = "/data", mountpoint = "/data", options = "*(rw,sync,no_subtree_check,no_root_squash,insecure)", mode = "1777" }
-    srv  = { path = "/srv", mountpoint = "/srv/shared", options = "*(rw,sync,no_subtree_check,no_root_squash)", mode = "1777" }
-    home = { path = "/home", mountpoint = "/home", options = "*(rw,sync,no_subtree_check,no_root_squash)", mode = "" }
+    data = { path = "/data", mountpoint = "/data", options = "${var.nfs_clients}(rw,sync,no_subtree_check,root_squash)", mode = "1777" }
+    srv  = { path = "/srv", mountpoint = "/srv/shared", options = "${var.nfs_clients}(rw,sync,no_subtree_check,root_squash)", mode = "1777" }
+    home = { path = "/home", mountpoint = "/home", options = "${var.nfs_clients}(rw,sync,no_subtree_check,no_root_squash)", mode = "" }
   }
   # Which Slurm applications mount each export.
   nfs_mounts = merge(
