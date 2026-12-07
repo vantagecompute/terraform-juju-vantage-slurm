@@ -122,6 +122,7 @@ resource "juju_access_secret" "cluster" {
       module.vref_agent.application.name,
       module.sssd.application.name,
       module.slurm_tls_enroller.application.name,
+      module.monitoring.application.name,
     ],
     module.presence_agent[*].application.name,
   )
@@ -329,4 +330,131 @@ resource "juju_integration" "presence_agent_sackd" {
     juju_integration.slurm_tls_enroller_sackd,
     juju_integration.slurm_tls_enrollment,
   ]
+}
+
+# ---- Observability and metering. vantage-observability runs Prometheus,
+# Grafana and InfluxDB on its own machine, and remote-writes the billed Slurm
+# node series to Vantage metering as the cluster's client (the vantage-cluster
+# secret), so a cluster without it is not billed. The tunnel's auth-proxy fronts
+# Grafana at /grafana over proxy-endpoint.
+module "monitoring" {
+  source      = "../modules/vantage-observability"
+  model_uuid  = local.model_uuid
+  base        = var.base
+  channel     = var.channel
+  constraints = var.monitoring_constraints
+  config = {
+    "vantage-secret" = juju_secret.cluster.secret_id
+  }
+}
+
+# prometheus-node-exporter on every Slurm node, and per-job cgroup metrics on
+# the compute nodes.
+module "node_exporter" {
+  source     = "../modules/vantage-node-exporter"
+  model_uuid = local.model_uuid
+  base       = var.base
+  channel    = var.channel
+}
+
+module "job_exporter" {
+  source     = "../modules/vantage-slurm-job-exporter"
+  model_uuid = local.model_uuid
+  base       = var.base
+  channel    = var.channel
+}
+
+locals {
+  slurm_nodes = {
+    slurmctld  = var.slurmctld_app
+    slurmdbd   = var.slurmdbd_app
+    slurmrestd = var.slurmrestd_app
+    sackd      = var.sackd_app
+    slurmd     = var.slurmd_app
+  }
+}
+
+resource "juju_integration" "node_exporter_host" {
+  for_each   = local.slurm_nodes
+  model_uuid = local.model_uuid
+  application {
+    name     = module.node_exporter.application.name
+    endpoint = module.node_exporter.requires.juju_info
+  }
+  application {
+    name     = each.value
+    endpoint = "juju-info"
+  }
+}
+
+resource "juju_integration" "job_exporter_slurmd" {
+  model_uuid = local.model_uuid
+  application {
+    name     = module.job_exporter.application.name
+    endpoint = module.job_exporter.requires.juju_info
+  }
+  application {
+    name     = var.slurmd_app
+    endpoint = "juju-info"
+  }
+}
+
+resource "juju_integration" "monitoring_slurm_metrics" {
+  model_uuid = local.model_uuid
+  application {
+    name     = module.monitoring.application.name
+    endpoint = module.monitoring.requires.slurm_metrics
+  }
+  application {
+    name     = var.slurmctld_app
+    endpoint = "slurm-metrics"
+  }
+}
+
+resource "juju_integration" "monitoring_node_metrics" {
+  model_uuid = local.model_uuid
+  application {
+    name     = module.monitoring.application.name
+    endpoint = module.monitoring.requires.node_metrics
+  }
+  application {
+    name     = module.node_exporter.application.name
+    endpoint = module.node_exporter.provides.node_metrics
+  }
+}
+
+resource "juju_integration" "monitoring_job_metrics" {
+  model_uuid = local.model_uuid
+  application {
+    name     = module.monitoring.application.name
+    endpoint = module.monitoring.requires.job_metrics
+  }
+  application {
+    name     = module.job_exporter.application.name
+    endpoint = module.job_exporter.provides.job_metrics
+  }
+}
+
+resource "juju_integration" "monitoring_influxdb" {
+  model_uuid = local.model_uuid
+  application {
+    name     = module.monitoring.application.name
+    endpoint = module.monitoring.provides.influxdb
+  }
+  application {
+    name     = var.slurmctld_app
+    endpoint = "influxdb"
+  }
+}
+
+resource "juju_integration" "tunnel_grafana" {
+  model_uuid = local.model_uuid
+  application {
+    name     = module.tunnel.application.name
+    endpoint = "proxy-endpoint"
+  }
+  application {
+    name     = module.monitoring.application.name
+    endpoint = module.monitoring.provides.proxy_endpoint
+  }
 }
