@@ -87,8 +87,8 @@ module "slurmd" {
 
 # Slurm TLS enrollment. vantage-slurm-tls runs on every Slurm node and gets its
 # certificate through the slurm-tls-enrollment relation to the enroller, which
-# the vantage-slurm-agents plan deploys. The cluster runs tls/s2n only after
-# slurm_tls is true.
+# the vantage-slurm-agents plan deploys. With slurm_tls (the default) the
+# cluster switches to tls/s2n by itself as the certificates are enrolled.
 module "slurm_tls" {
   source     = "../modules/vantage-slurm-tls"
   model_uuid = local.model_uuid

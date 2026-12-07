@@ -39,14 +39,22 @@ v8x gets the Vantage URL, the client ID and the client secret from the cluster r
 
 ## Slurm TLS
 
-Slurm TLS (`tls/s2n`) is off by default. The variable `slurm_tls` of the `vantage-slurm` plan turns it on.
-Turn it on in this order:
+Slurm TLS (`tls/s2n`, post-quantum) is on by default (`slurm_tls = true` in `vantage-slurm`), and a
+deploy converges on it by itself; there is no second step. The cluster must belong to a team, so
+register it with one (`v8x app juju-slurm deploy --register --team <team> ...`).
 
-1. Register the cluster with a team: `v8x cluster register ... --team <team>`.
-   Enrollment needs the cluster to belong to a team.
-2. Deploy both plans, `vantage-slurm` and then `vantage-slurm-agents`, with `slurm_tls = false`.
-3. Wait until every `vantage-slurm-tls` unit shows `enrolled: ...` in `juju status`.
-4. Apply `vantage-slurm` again with `slurm_tls = true`.
+The charms sequence it over their relations:
+
+- slurmctld switches `slurm.conf` to TLS only once its own certificate is enrolled. Until then it
+  tells the daemons `slurm_tls=waiting` and they run without TLS.
+- Then it publishes `slurm_tls=on`; each daemon switches when its own certificate is on disk, and
+  shows Waiting until then. slurmrestd starts publishing `https://`.
+- vantage-cluster-tunnel, vantage-vref-agent and vantage-slurm-accounts-reconciler follow the
+  https address and trust the cluster's Slurm CA. vref-agent and the reconciler are Blocked
+  `slurmrestd is plain http` until then.
+
+Set `slurm_tls = false` to run without TLS. vref-agent and the reconciler then stay Blocked: they
+refuse to send their signed Slurm tokens over plain http.
 
 ## Use with Terraform or OpenTofu
 
