@@ -25,6 +25,7 @@ output "applications" {
     slurmrestd = module.slurmrestd.application.name
     sackd      = module.sackd.application.name
     slurmd     = module.slurmd.application.name
+    slurm_tls  = module.slurm_tls.application.name
     mysql      = juju_application.mysql.name
   }
 }

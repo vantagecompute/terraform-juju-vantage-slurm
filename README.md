@@ -8,8 +8,8 @@ Every charm comes from Charmhub. This repository holds no charm source.
 
 | Plan | What it deploys |
 |---|---|
-| `vantage-slurm` | Slurm only: slurmctld, slurmd, slurmdbd, slurmrestd, sackd and MySQL, with their relations. |
-| `vantage-slurm-agents` | The Vantage charms: tunnel, accounts reconciler, SSSD and presence agent. It also creates the `vantage-cluster` secret and the relations. It attaches to a Slurm cluster that is already in the model. |
+| `vantage-slurm` | Slurm only: slurmctld, slurmd, slurmdbd, slurmrestd, sackd and MySQL, with their relations. It also deploys `vantage-slurm-tls` on every Slurm node. |
+| `vantage-slurm-agents` | The Vantage charms: tunnel, accounts reconciler, SSSD, the Slurm TLS enroller and presence agent. It also creates the `vantage-cluster` secret and the relations. It attaches to a Slurm cluster that is already in the model. |
 
 The folder `modules` holds one module for each charm. The two plans use these modules.
 The charms come from the `latest/edge` channel on `ubuntu@26.04`.
@@ -36,6 +36,17 @@ The charms come from the `latest/edge` channel on `ubuntu@26.04`.
    ```
 
 v8x gets the Vantage URL, the client ID and the client secret from the cluster record.
+
+## Slurm TLS
+
+Slurm TLS (`tls/s2n`) is off by default. The variable `slurm_tls` of the `vantage-slurm` plan turns it on.
+Turn it on in this order:
+
+1. Register the cluster with a team: `v8x cluster register ... --team <team>`.
+   Enrollment needs the cluster to belong to a team.
+2. Deploy both plans, `vantage-slurm` and then `vantage-slurm-agents`, with `slurm_tls = false`.
+3. Wait until every `vantage-slurm-tls` unit shows `enrolled: ...` in `juju status`.
+4. Apply `vantage-slurm` again with `slurm_tls = true`.
 
 ## Use with Terraform or OpenTofu
 

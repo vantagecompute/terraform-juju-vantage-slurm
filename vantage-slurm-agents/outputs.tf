@@ -15,9 +15,10 @@
 output "applications" {
   description = "Names of the Vantage applications that were deployed."
   value = {
-    tunnel         = module.tunnel.application.name
-    reconciler     = module.reconciler.application.name
-    sssd           = module.sssd.application.name
-    presence_agent = var.deploy_presence_agent ? module.presence_agent[0].application.name : null
+    tunnel             = module.tunnel.application.name
+    reconciler         = module.reconciler.application.name
+    sssd               = module.sssd.application.name
+    slurm_tls_enroller = module.slurm_tls_enroller.application.name
+    presence_agent     = var.deploy_presence_agent ? module.presence_agent[0].application.name : null
   }
 }

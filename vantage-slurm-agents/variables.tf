@@ -63,6 +63,12 @@ variable "sackd_app" {
   default     = "sackd"
 }
 
+variable "slurm_tls_app" {
+  description = "Name of the existing vantage-slurm-tls application, deployed by the vantage-slurm plan."
+  type        = string
+  default     = "vantage-slurm-tls"
+}
+
 # The cluster as Vantage knows it. v8x prints these when it creates the cluster.
 
 variable "vantage_url" {
