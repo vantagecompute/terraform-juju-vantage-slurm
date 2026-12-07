@@ -104,7 +104,7 @@ variable "nfs_data_constraints" {
 }
 
 variable "nfs_constraints" {
-  description = "Juju constraints for the nfs-srv and nfs-home servers."
+  description = "Juju constraints for the nfs-srv, nfs-home and nfs-vref servers."
   type        = string
   default     = "virt-type=virtual-machine"
 }

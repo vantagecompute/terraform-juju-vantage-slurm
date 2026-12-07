@@ -289,11 +289,13 @@ locals {
     data = { path = "/data", mountpoint = "/data", options = "${var.nfs_clients}(rw,sync,no_subtree_check,root_squash)", mode = "1777" }
     srv  = { path = "/srv", mountpoint = "/srv/shared", options = "${var.nfs_clients}(rw,sync,no_subtree_check,root_squash)", mode = "1777" }
     home = { path = "/home", mountpoint = "/home", options = "${var.nfs_clients}(rw,sync,no_subtree_check,no_root_squash)", mode = "" }
+    # vref's work root: every vref submission runs in /vref-work/<cluster>/<submission>/.
+    vref = { path = "/vref-work", mountpoint = "/vref-work", options = "${var.nfs_clients}(rw,sync,no_subtree_check,root_squash)", mode = "1777" }
   }
   # Which Slurm applications mount each export.
   nfs_mounts = merge(
-    { for k in ["data", "srv", "home"] : "${k}-sackd" => { export = k, app = module.sackd.application.name } },
-    { for k in ["data", "srv", "home"] : "${k}-slurmd" => { export = k, app = module.slurmd.application.name } },
+    { for k in ["data", "srv", "home", "vref"] : "${k}-sackd" => { export = k, app = module.sackd.application.name } },
+    { for k in ["data", "srv", "home", "vref"] : "${k}-slurmd" => { export = k, app = module.slurmd.application.name } },
     { "home-slurmctld" = { export = "home", app = module.slurmctld.application.name } },
   )
 }
