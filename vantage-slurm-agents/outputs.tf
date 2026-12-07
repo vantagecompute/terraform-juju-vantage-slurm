@@ -17,6 +17,7 @@ output "applications" {
   value = {
     tunnel             = module.tunnel.application.name
     reconciler         = module.reconciler.application.name
+    vref_agent         = module.vref_agent.application.name
     sssd               = module.sssd.application.name
     slurm_tls_enroller = module.slurm_tls_enroller.application.name
     monitoring         = module.monitoring.application.name

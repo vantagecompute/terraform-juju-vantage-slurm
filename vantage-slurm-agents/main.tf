@@ -61,6 +61,17 @@ module "reconciler" {
   }
 }
 
+# Runs vref-agent, vref's on-cluster Slurm monitor, on the login node (leader-only).
+module "vref_agent" {
+  source     = "../modules/vantage-vref-agent"
+  model_uuid = local.model_uuid
+  base       = var.base
+  channel    = var.channel
+  config = {
+    "vantage-secret" = juju_secret.cluster.secret_id
+  }
+}
+
 module "sssd" {
   source     = "../modules/vantage-sssd"
   model_uuid = local.model_uuid
@@ -108,6 +119,7 @@ resource "juju_access_secret" "cluster" {
     [
       module.tunnel.application.name,
       module.reconciler.application.name,
+      module.vref_agent.application.name,
       module.sssd.application.name,
       module.slurm_tls_enroller.application.name,
       module.monitoring.application.name,
@@ -187,6 +199,44 @@ resource "juju_integration" "reconciler_jwt" {
   application {
     name     = module.reconciler.application.name
     endpoint = module.reconciler.requires.slurm_jwt
+  }
+  application {
+    name     = var.slurmctld_app
+    endpoint = "slurm-jwt"
+  }
+}
+
+resource "juju_integration" "vref_agent_sackd" {
+  model_uuid = local.model_uuid
+  application {
+    name     = module.vref_agent.application.name
+    endpoint = "juju-info"
+  }
+  application {
+    name     = var.sackd_app
+    endpoint = "juju-info"
+  }
+
+  depends_on = [juju_access_secret.cluster]
+}
+
+resource "juju_integration" "vref_agent_slurmrestd" {
+  model_uuid = local.model_uuid
+  application {
+    name     = module.vref_agent.application.name
+    endpoint = module.vref_agent.requires.slurmrestd_fqdn
+  }
+  application {
+    name     = var.slurmrestd_app
+    endpoint = "slurmrestd-fqdn"
+  }
+}
+
+resource "juju_integration" "vref_agent_jwt" {
+  model_uuid = local.model_uuid
+  application {
+    name     = module.vref_agent.application.name
+    endpoint = module.vref_agent.requires.slurm_jwt
   }
   application {
     name     = var.slurmctld_app
