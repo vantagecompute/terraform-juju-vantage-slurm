@@ -300,14 +300,25 @@ locals {
   )
 }
 
-module "nfs" {
-  source      = "../modules/vantage-nfs-server"
-  for_each    = local.nfs_exports
-  app_name    = "nfs-${each.key}"
+# One VM serves every export, as bundle.yaml does (nfs-srv, nfs-home and
+# nfs-vref placed on nfs-data/0): vantage-nfs-server writes one drop-in per
+# application under /etc/exports.d, so one kernel NFS server exports them all,
+# and every export lives on this machine's disk. Kernel nfsd needs a VM.
+resource "juju_machine" "nfs" {
   model_uuid  = local.model_uuid
+  name        = "nfs"
   base        = var.base
-  channel     = var.channel
-  constraints = each.key == "data" ? var.nfs_data_constraints : var.nfs_constraints
+  constraints = var.nfs_constraints
+}
+
+module "nfs" {
+  source     = "../modules/vantage-nfs-server"
+  for_each   = local.nfs_exports
+  app_name   = "nfs-${each.key}"
+  model_uuid = local.model_uuid
+  base       = var.base
+  channel    = var.channel
+  machines   = [juju_machine.nfs.machine_id]
   config = merge(
     { "path" = each.value.path, "export-options" = each.value.options },
     each.value.mode == "" ? {} : { "export-mode" = each.value.mode },

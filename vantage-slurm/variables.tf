@@ -97,16 +97,11 @@ variable "filesystem_client_channel" {
   default     = "latest/edge"
 }
 
-variable "nfs_data_constraints" {
-  description = "Juju constraints for the nfs-data server, which holds /data."
-  type        = string
-  default     = "cores=2 mem=2048M root-disk=150G virt-type=virtual-machine"
-}
 
 variable "nfs_constraints" {
-  description = "Juju constraints for the nfs-srv, nfs-home and nfs-vref servers."
+  description = "Juju constraints for the one NFS VM that serves /data, /srv, /home and /vref-work. Every export lives on its disk."
   type        = string
-  default     = "virt-type=virtual-machine"
+  default     = "cores=2 mem=2048M root-disk=150G virt-type=virtual-machine"
 }
 
 variable "nfs_clients" {
