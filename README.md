@@ -8,8 +8,8 @@ Every charm comes from Charmhub. This repository holds no charm source.
 
 | Plan | What it deploys |
 |---|---|
-| `vantage-slurm` | Slurm only: slurmctld, slurmd, slurmdbd, slurmrestd, sackd and MySQL, with their relations. It also deploys `vantage-slurm-tls` on every Slurm node. |
-| `vantage-slurm-agents` | The Vantage charms: tunnel, accounts reconciler, SSSD, the Slurm TLS enroller and presence agent. It also creates the `vantage-cluster` secret and the relations. It attaches to a Slurm cluster that is already in the model. |
+| `vantage-slurm` | Slurm: slurmctld, slurmd, slurmdbd, slurmrestd, sackd and MySQL, with their relations, `vantage-slurm-tls` on every Slurm node, containers (pyxis on sackd and slurmd, apptainer as the OCI runtime) and shared filesystems (three `vantage-nfs-server` VMs for `/data`, `/srv` and `/home`, mounted by `filesystem-client` on the nodes that use them). |
+| `vantage-slurm-agents` | The Vantage charms: tunnel, accounts reconciler, SSSD, the Slurm TLS enroller and presence agent, plus `vantage-observability` (Prometheus, Grafana, InfluxDB, and metering remote-write) with node and job exporters. It also creates the `vantage-cluster` secret and the relations. It attaches to a Slurm cluster that is already in the model. |
 
 The folder `modules` holds one module for each charm. The two plans use these modules.
 The charms come from the `latest/edge` channel on `ubuntu@26.04`.

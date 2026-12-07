@@ -57,6 +57,18 @@ variable "slurmrestd_app" {
   default     = "slurmrestd"
 }
 
+variable "slurmd_app" {
+  description = "Name of the existing vantage-slurmd (compute) application."
+  type        = string
+  default     = "slurmd"
+}
+
+variable "slurmdbd_app" {
+  description = "Name of the existing vantage-slurmdbd application."
+  type        = string
+  default     = "slurmdbd"
+}
+
 variable "sackd_app" {
   description = "Name of the existing vantage-sackd (login node) application."
   type        = string
@@ -119,4 +131,10 @@ variable "deploy_presence_agent" {
   description = "Deploy the cluster presence agent, which makes Vantage show the cluster as connected. Turn this off only for tests."
   type        = bool
   default     = true
+}
+
+variable "monitoring_constraints" {
+  description = "Juju constraints for the vantage-observability machine (Prometheus, Grafana, InfluxDB)."
+  type        = string
+  default     = "cores=2 mem=4096M root-disk=20G virt-type=virtual-machine"
 }
