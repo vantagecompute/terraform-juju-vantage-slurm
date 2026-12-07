@@ -27,5 +27,8 @@ output "applications" {
     slurmd     = module.slurmd.application.name
     slurm_tls  = module.slurm_tls.application.name
     mysql      = juju_application.mysql.name
+    apptainer  = juju_application.apptainer.name
+    nfs        = { for k, m in module.nfs : k => m.application.name }
+    fs         = { for k, a in juju_application.fs : k => a.name }
   }
 }
