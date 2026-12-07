@@ -3,3 +3,6 @@
 # With --cluster, v8x sets vantage_url, client_id and client_secret from the cluster record.
 model_name: slurm
 channel: latest/edge
+# The team the cluster was registered with (v8x cluster register --team); its Grafana folder
+# holds the Slurm dashboards. Empty: the cluster's only team.
+grafana_owner_team: ""
