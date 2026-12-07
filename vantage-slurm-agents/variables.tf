@@ -133,6 +133,12 @@ variable "deploy_presence_agent" {
   default     = true
 }
 
+variable "grafana_owner_team" {
+  description = "Vantage team whose Grafana folder holds the cluster's Slurm dashboards: the team the cluster was registered with. Empty: the cluster's only team (or, on a Kubernetes-made cluster, the team named after its client id); a cluster in several teams then publishes none."
+  type        = string
+  default     = ""
+}
+
 variable "monitoring_constraints" {
   description = "Juju constraints for the vantage-observability machine (Prometheus, Grafana, InfluxDB)."
   type        = string

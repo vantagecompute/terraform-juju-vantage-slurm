@@ -344,7 +344,8 @@ module "monitoring" {
   channel     = var.channel
   constraints = var.monitoring_constraints
   config = {
-    "vantage-secret" = juju_secret.cluster.secret_id
+    "vantage-secret"     = juju_secret.cluster.secret_id
+    "grafana-owner-team" = var.grafana_owner_team
   }
 }
 
