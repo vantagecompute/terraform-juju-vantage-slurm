@@ -125,6 +125,7 @@ resource "juju_access_secret" "cluster" {
       module.monitoring.application.name,
     ],
     module.presence_agent[*].application.name,
+    module.grafana_reconciler[*].application.name,
   )
 }
 
@@ -458,4 +459,33 @@ resource "juju_integration" "tunnel_grafana" {
     name     = module.monitoring.application.name
     endpoint = module.monitoring.provides.proxy_endpoint
   }
+}
+
+module "grafana_reconciler" {
+  count      = var.grafana_reconciler_mode == "off" ? 0 : 1
+  source     = "../modules/vantage-grafana-reconciler"
+  model_uuid = local.model_uuid
+  base       = var.base
+  channel    = var.channel
+  config = {
+    "vantage-secret"     = juju_secret.cluster.secret_id
+    "ldap-uri"           = var.ldap_uri
+    "reconciler-version" = var.grafana_reconciler_version
+    "apply"              = tostring(var.grafana_reconciler_mode == "apply")
+    "prune"              = tostring(var.grafana_reconciler_prune)
+  }
+}
+
+resource "juju_integration" "grafana_reconciler_monitoring" {
+  count      = length(module.grafana_reconciler)
+  model_uuid = local.model_uuid
+  application {
+    name     = module.grafana_reconciler[0].application.name
+    endpoint = module.grafana_reconciler[0].requires.juju_info
+  }
+  application {
+    name     = module.monitoring.application.name
+    endpoint = "juju-info"
+  }
+  depends_on = [juju_access_secret.cluster]
 }

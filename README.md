@@ -76,3 +76,19 @@ Each release has a tag, for example `v0.1.0`. v8x downloads a tagged release.
 ## Licence
 
 Apache License 2.0. See `LICENSE`.
+
+### Grafana reconciliation
+
+The agents plan places `vantage-grafana-reconciler` on the monitoring machine
+and grants it the cluster secret. Use Ubuntu 26.04 amd64 and a channel with
+the subordinate and inventory-capable monitoring charm (latest/edge revisions
+1 and 41 respectively). Refresh older monitoring units first. Set
+`grafana_reconciler_mode = "off"` on unsupported channels or architectures.
+
+The default `plan` keeps Python writing. Run
+`juju run vantage-grafana-reconciler/0 plan` and check all proposed deletions,
+including managed dashboards outside this cluster's catalog. Set
+`grafana_reconciler_mode = "apply"` for the coordinated handoff, or return to
+`plan` to roll back. Keep `grafana_reconciler_prune` false until the LDAP
+binder can read all relevant children, teams and members. The artifact pin
+`grafana_reconciler_version` defaults to 0.1.1.
