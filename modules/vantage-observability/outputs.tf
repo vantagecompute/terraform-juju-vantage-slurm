@@ -20,6 +20,7 @@ output "application" {
 output "provides" {
   description = "Map of the endpoints this charm provides."
   value = {
+    logging        = "logging"
     proxy_endpoint = "proxy-endpoint"
     influxdb       = "influxdb"
   }
@@ -30,6 +31,7 @@ output "requires" {
   value = {
     slurm_metrics = "slurm-metrics"
     node_metrics  = "node-metrics"
+    log_metrics   = "log-metrics"
     job_metrics   = "job-metrics"
   }
 }

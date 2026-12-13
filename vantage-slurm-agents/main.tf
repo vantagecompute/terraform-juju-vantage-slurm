@@ -377,7 +377,7 @@ locals {
 }
 
 resource "juju_integration" "node_exporter_host" {
-  for_each   = local.slurm_nodes
+  for_each   = merge(local.slurm_nodes, { monitoring = module.monitoring.application.name })
   model_uuid = local.model_uuid
   application {
     name     = module.node_exporter.application.name
