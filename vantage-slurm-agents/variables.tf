@@ -144,3 +144,25 @@ variable "monitoring_constraints" {
   type        = string
   default     = "cores=2 mem=4096M root-disk=20G virt-type=virtual-machine"
 }
+
+variable "grafana_reconciler_mode" {
+  description = "Deploy the Grafana reconciler for read-only plans (plan), hand team and dashboard writes to it (apply), or omit the subordinate (off)."
+  type        = string
+  default     = "plan"
+  validation {
+    condition     = contains(["off", "plan", "apply"], var.grafana_reconciler_mode)
+    error_message = "Choose off, plan or apply."
+  }
+}
+
+variable "grafana_reconciler_prune" {
+  description = "Remove absent memberships and teams after verifying LDAP scope."
+  type        = bool
+  default     = false
+}
+
+variable "grafana_reconciler_version" {
+  description = "Grafana reconciler artifact version."
+  type        = string
+  default     = "0.1.1"
+}

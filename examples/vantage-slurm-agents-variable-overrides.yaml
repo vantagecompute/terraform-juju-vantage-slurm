@@ -6,3 +6,7 @@ channel: latest/edge
 # The team the cluster was registered with (v8x cluster register --team); its Grafana folder
 # holds the Slurm dashboards. Empty: the cluster's only team.
 grafana_owner_team: ""
+# Review with juju run vantage-grafana-reconciler/0 plan before switching to apply.
+grafana_reconciler_mode: plan
+grafana_reconciler_prune: false
+grafana_reconciler_version: "0.1.1"
