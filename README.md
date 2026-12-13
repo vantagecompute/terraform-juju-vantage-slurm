@@ -9,7 +9,7 @@ Every charm comes from Charmhub. This repository holds no charm source.
 | Plan | What it deploys |
 |---|---|
 | `vantage-slurm` | Slurm: slurmctld, slurmd, slurmdbd, slurmrestd, sackd and MySQL, with their relations, `vantage-slurm-tls` on every Slurm node, containers (pyxis on sackd and slurmd, apptainer as the OCI runtime) and shared filesystems (four `vantage-nfs-server` applications on one NFS VM, for `/data`, `/srv`, `/home` and vref's `/vref-work`, mounted by `filesystem-client` on the nodes that use them). |
-| `vantage-slurm-agents` | The Vantage charms: tunnel, accounts reconciler, vref-agent, SSSD, the Slurm TLS enroller and presence agent, plus `vantage-observability` (Prometheus, Grafana, InfluxDB, and metering remote-write) with node and job exporters. It also creates the `vantage-cluster` secret and the relations. It attaches to a Slurm cluster that is already in the model. |
+| `vantage-slurm-agents` | The Vantage charms: tunnel, accounts reconciler, vref-agent, SSSD, the Slurm TLS enroller and presence agent, plus `vantage-observability` (Prometheus, Grafana, InfluxDB, and metering remote-write) with node and job exporters and optional [Slurm job logging](docs/job-logging.md). It also creates the `vantage-cluster` secret and the relations. It attaches to a Slurm cluster that is already in the model. |
 
 The folder `modules` holds one module for each charm. The two plans use these modules.
 The charms come from the `latest/edge` channel on `ubuntu@26.04`.
@@ -36,6 +36,20 @@ The charms come from the `latest/edge` channel on `ubuntu@26.04`.
    ```
 
 v8x gets the Vantage URL, the client ID and the client secret from the cluster record.
+
+## Monitoring and Slurm job logs
+
+The agents plan discovers controller, allocation, per-job and host metrics
+through Juju relations. Host metrics include the monitoring machine.
+To collect Slurm 26.11 job output, set `collect_job_logs = true` on
+`vantage-slurm-agents`. The default is false. The example YAML opts in.
+
+`vantage-slurm-log-collector` runs on every compute unit and sends RelayIO
+records over HTTPS to `vantage-loki` on monitoring. Prometheus discovers
+the collectors, receiver and Loki. Grafana adds the per-user log dashboards.
+The default `job_log_retention_days` is 14. See the
+[logging guide](docs/job-logging.md) for prerequisites, access rules,
+verification and rollback.
 
 ## Slurm TLS
 

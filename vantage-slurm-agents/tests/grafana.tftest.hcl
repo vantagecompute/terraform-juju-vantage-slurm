@@ -52,3 +52,38 @@ run "disabled" {
     error_message = "Disabled mode must omit the application, relation and grant."
   }
 }
+
+run "job_logging" {
+  command = plan
+  variables {
+    collect_job_logs       = true
+    job_log_retention_days = 21
+  }
+  assert {
+    condition = (
+      module.loki[0].application.config["retention-days"] == "21" &&
+      contains([for app in juju_integration.monitoring_loki[0].application : app.name], module.monitoring.application.name) &&
+      contains([for app in juju_integration.collector_slurmd[0].application : app.name], var.slurmd_app) &&
+      contains([for app in juju_integration.controller_relay[0].application : app.name], var.slurmctld_app) &&
+      length(juju_integration.collector_metrics) == 1 &&
+      length(juju_integration.collector_receiver) == 1 &&
+      contains(keys(juju_integration.node_exporter_host), "monitoring")
+    )
+    error_message = "Logging needs both placements, discovery, ingestion and controller integration."
+  }
+}
+
+run "job_logging_off" {
+  command = plan
+  assert {
+    condition = (
+      length(module.loki) == 0 && length(module.log_collector) == 0 &&
+      length(juju_integration.controller_relay) == 0 &&
+      length(juju_integration.collector_receiver) == 0 &&
+      length(juju_integration.collector_metrics) == 0 &&
+      length(juju_integration.collector_slurmd) == 0 &&
+      length(juju_integration.monitoring_loki) == 0
+    )
+    error_message = "No user output collection unless requested."
+  }
+}

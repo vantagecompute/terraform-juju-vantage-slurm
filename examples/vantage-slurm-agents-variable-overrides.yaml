@@ -10,3 +10,6 @@ grafana_owner_team: ""
 grafana_reconciler_mode: plan
 grafana_reconciler_prune: false
 grafana_reconciler_version: "0.1.1"
+# Enable the logging stack on a Slurm 26.11 cluster with relay_io/uds_json.
+collect_job_logs: true
+job_log_retention_days: 14

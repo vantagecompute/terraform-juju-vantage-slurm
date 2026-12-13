@@ -166,3 +166,19 @@ variable "grafana_reconciler_version" {
   type        = string
   default     = "0.1.1"
 }
+
+variable "collect_job_logs" {
+  description = "Collect Slurm 26.11 job output on every slurmd via Vector into Loki on monitoring. Requires the relay_io/uds_json plugin."
+  type        = bool
+  default     = false
+}
+
+variable "job_log_retention_days" {
+  description = "Days to retain Slurm job logs in Loki on the monitoring machine."
+  type        = number
+  default     = 14
+  validation {
+    condition     = var.job_log_retention_days >= 1 && floor(var.job_log_retention_days) == var.job_log_retention_days
+    error_message = "Retention must be a positive whole number of days."
+  }
+}

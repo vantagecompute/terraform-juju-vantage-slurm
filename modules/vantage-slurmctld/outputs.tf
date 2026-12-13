@@ -30,6 +30,7 @@ output "provides" {
 output "requires" {
   description = "Map of the endpoints this charm requires."
   value = {
+    relay_io     = "relay-io"
     slurmd       = "slurmd"
     slurmdbd     = "slurmdbd"
     slurmrestd   = "slurmrestd"
