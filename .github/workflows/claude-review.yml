@@ -1,0 +1,89 @@
+# Starts a Claude Managed Agents session that reviews the pull request and posts
+# its findings as a review. This job makes one API call; the review itself runs
+# on the Claude platform.
+#
+# Skips drafts, forks and pull requests opened by a bot account (Dependabot, the
+# release bot, coding agents).
+#
+# Off until the repository variable CLAUDE_REVIEW_AGENT_ID is set.
+#   Variables: CLAUDE_REVIEW_AGENT_ID, CLAUDE_REVIEW_ENVIRONMENT_ID,
+#              CLAUDE_REVIEW_VAULT_ID, and optionally CLAUDE_REVIEW_BUDGET_CENTS
+#              (cap per review, default 500) and CLAUDE_REVIEW_WORKSPACE (for
+#              the session link, default "default").
+#   Secret:    CLAUDE_REVIEW_API_KEY, a Claude API key of the agent's workspace.
+name: Claude review
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: Start review session
+    if: >-
+      vars.CLAUDE_REVIEW_AGENT_ID != '' &&
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.user.type != 'Bot' &&
+      github.actor != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    # GitHub-hosted whatever USE_SELF_HOSTED_RUNNERS says: the job holds the API
+    # key, and the self-hosted pool runs pull request code.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      # A newer push cancels this run while it waits, so a burst of pushes
+      # starts one review.
+      - name: Wait out a burst of pushes
+        run: sleep 45
+
+      - name: Create the session
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.CLAUDE_REVIEW_API_KEY }}
+          AGENT_ID: ${{ vars.CLAUDE_REVIEW_AGENT_ID }}
+          ENVIRONMENT_ID: ${{ vars.CLAUDE_REVIEW_ENVIRONMENT_ID }}
+          VAULT_ID: ${{ vars.CLAUDE_REVIEW_VAULT_ID }}
+          BUDGET_CENTS: ${{ vars.CLAUDE_REVIEW_BUDGET_CENTS || '500' }}
+          WORKSPACE: ${{ vars.CLAUDE_REVIEW_WORKSPACE || 'default' }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          [ -n "$ANTHROPIC_API_KEY" ] || fail "the secret CLAUDE_REVIEW_API_KEY is not set"
+          [[ "$AGENT_ID" =~ ^agent_[A-Za-z0-9]+$ ]] || fail "CLAUDE_REVIEW_AGENT_ID is not an agent id"
+          [[ "$ENVIRONMENT_ID" =~ ^env_[A-Za-z0-9]+$ ]] || fail "CLAUDE_REVIEW_ENVIRONMENT_ID is not an environment id"
+          [[ "$VAULT_ID" =~ ^vlt_[A-Za-z0-9]+$ ]] || fail "CLAUDE_REVIEW_VAULT_ID is not a vault id"
+          [[ "$BUDGET_CENTS" =~ ^[1-9][0-9]*$ ]] || fail "CLAUDE_REVIEW_BUDGET_CENTS is not a whole number of cents"
+          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || fail "'${PR_NUMBER}' is not a pull request number"
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || fail "'${HEAD_SHA}' is not a commit"
+
+          # Only values GitHub and the repository settings supply go into the
+          # message: the agent reads the pull request's own text as data.
+          message="$(printf 'Review pull request %s#%s.\nhead_sha: %s' "$GITHUB_REPOSITORY" "$PR_NUMBER" "$HEAD_SHA")"
+          payload="$(jq -n \
+            --arg agent "$AGENT_ID" --arg environment "$ENVIRONMENT_ID" --arg vault "$VAULT_ID" \
+            --arg budget "$BUDGET_CENTS" --arg repository "$GITHUB_REPOSITORY" --arg number "$PR_NUMBER" \
+            --arg sha "$HEAD_SHA" --arg message "$message" \
+            '{agent: $agent, environment_id: $environment, vault_ids: [$vault],
+              title: "Review \($repository)#\($number) at \($sha[0:9])",
+              metadata: {repository: $repository, pull_request: $number, head_sha: $sha},
+              budget: {type: "limit", max_list_cost: {amount: $budget, currency: "USD"}},
+              initial_events: [{type: "user.message", content: [{type: "text", text: $message}]}]}')"
+
+          response="$(curl --fail-with-body --silent --show-error --max-time 60 \
+            https://api.anthropic.com/v1/sessions \
+            -H "x-api-key: ${ANTHROPIC_API_KEY}" \
+            -H "anthropic-version: 2026-10-21" \
+            -H "anthropic-beta: managed-agents-2026-04-01" \
+            -H "content-type: application/json" \
+            --data "$payload")" || { fail "the Claude API refused the session"; }
+
+          session="$(jq -r '.id // empty' <<<"$response" 2>/dev/null || true)"
+          [ -n "$session" ] || { fail "no session id in the response"; }
+          echo "Review session: https://platform.claude.com/workspaces/${WORKSPACE}/sessions/${session}" | tee -a "$GITHUB_STEP_SUMMARY"
