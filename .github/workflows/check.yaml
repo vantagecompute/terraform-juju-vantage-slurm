@@ -30,3 +30,24 @@ jobs:
             terraform -chdir="$dir" init -backend=false -input=false >/dev/null
             terraform -chdir="$dir" validate
           done
+      - name: Check optional Slurm writer with mock providers
+        run: terraform -chdir=vantage-slurm-agents test
+
+  agents-opentofu:
+    name: Validate the agents plan with OpenTofu
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the version and checksum used by the deployment runner
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o tofu.zip https://github.com/opentofu/opentofu/releases/download/v1.13.10/tofu_1.13.10_linux_amd64.zip
+          echo "c1f0d6b34d8328f963d3b1ad10896fae30a6c6890596190ffef477dab991090f  tofu.zip" | sha256sum --check
+          unzip -q tofu.zip tofu
+      - name: Validate against Juju and random provider schemas
+        working-directory: vantage-slurm-agents
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/tofu" init -backend=false -input=false
+          "$RUNNER_TEMP/tofu" validate
