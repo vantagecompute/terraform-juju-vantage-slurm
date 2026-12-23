@@ -46,9 +46,9 @@ module "tunnel" {
   model_uuid = local.model_uuid
   base       = var.base
   channel    = var.channel
-  config = {
+  config = merge({
     "vantage-secret" = juju_secret.cluster.secret_id
-  }
+  }, local.writer_tunnel_config)
 }
 
 module "reconciler" {
@@ -141,7 +141,11 @@ resource "juju_integration" "tunnel_sackd" {
     endpoint = "juju-info"
   }
 
-  depends_on = [juju_access_secret.cluster]
+  depends_on = [
+    juju_access_secret.cluster,
+    juju_access_secret.slurm_config,
+    juju_access_model.slurm_config,
+  ]
 }
 
 resource "juju_integration" "tunnel_oidc" {

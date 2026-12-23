@@ -76,3 +76,47 @@ Each release has a tag, for example `v0.1.0`. v8x downloads a tagged release.
 ## Licence
 
 Apache License 2.0. See `LICENSE`.
+
+## Optional configuration writer for standalone Slurm
+
+The agents plan defaults to no writer. Enabling one requires Terraform 1.11+
+or compatible OpenTofu with write-only attributes, a controller administrator
+for enrollment, a dedicated Juju model, the tunnel charm with the credential
+options, a matching auth proxy, and the controller charm with the
+`inspect-slurm-config` action. The tunnel is subordinate to sackd. Use only
+where all of its units can be trusted with model-wide write access.
+
+**Protect state first.** The generated password and Juju user are in the
+state and its backups, even with a write-only secret value. Use encrypted
+state, restrict access and disable debug tracing. Never publish plan files.
+The dedicated secret is granted only to the tunnel application. The shared
+Vantage cluster secret and its consumers do not receive the Juju login.
+
+Use trusted controller metadata from the same controller as the provider.
+First apply the agents plan with the following input, substituting your values.
+
+```hcl
+slurm_config_writer = {
+  controller_uuid = "<controller UUID>"
+  endpoints       = ["controller.example.org:17070"]
+  ca_cert         = file("controller-ca.pem")
+  generations     = ["g1"]
+  active          = ""
+  writes          = false
+}
+```
+
+Set this expression in a module call or use the PEM contents in a tfvars file.
+Apply again with `active = "g1"` after the grants exist. Check the authenticated
+cluster config GET reports `in_sync` before enabling `writes` on a separate
+apply. A generation has a local user, model write grant, Juju secret and
+application grant. Model write applies to every application in that model.
+
+For rotation, stage g2 alongside g1, turn off writes, select g2 and verify
+the new login before retiring g1. For removal turn off writes, clear active,
+verify the proxy no longer serves the route, then set the input to null.
+Use a fresh generation for every new login. Never replace a password in
+isolation. Confirm the old account is denied and review retained state backups.
+
+Run `terraform -chdir=vantage-slurm-agents test` after init for mocked
+enrollment, rotation and invalid-input coverage.

@@ -30,3 +30,5 @@ jobs:
             terraform -chdir="$dir" init -backend=false -input=false >/dev/null
             terraform -chdir="$dir" validate
           done
+      - name: Check optional Slurm writer with mock providers
+        run: terraform -chdir=vantage-slurm-agents test
